@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { rolldown } from "rolldown";
 
@@ -96,6 +97,18 @@ describe("Built package", () => {
 
     expect(mismatches).toEqual([]);
   });
+
+  it("should compile in a TypeScript client", () => {
+    const tsc = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+    const { stdout, status } = spawnSync(
+      process.execPath,
+      [tsc, "--project", join(ROOT, "tests/types")],
+      { cwd: ROOT, encoding: "utf8" }
+    );
+
+    expect(stdout).toBe("");
+    expect(status).toBe(0);
+  }, 30_000);
 
   it("should keep the data of the Spanish calendars private", () => {
     const errorCode = runNode(

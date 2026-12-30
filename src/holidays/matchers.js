@@ -51,7 +51,7 @@ export function listHolidays(holidayMatchers, year) {
 /**
  * Returns a combined array of holiday matchers from multiple countries or regions
  *
- * @param {HolidayMatcher[]} matcherSets - Arrays of holiday matcher functions
+ * @param {...HolidayMatcher[]} matcherSets - Arrays of holiday matcher functions
  * @returns {HolidayMatcher[]} Combined array of unique holiday matchers
  */
 export function combineHolidays(...matcherSets) {
