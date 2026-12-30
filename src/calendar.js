@@ -232,7 +232,7 @@ export class BusinessDateTime {
 
   /**
    * Add the specified amount of business time to the current DateTime. Example: adding 1 week will add 7 **working** days.
-   * Fractional values are rounded up to the next integer.
+   * Fractional values are rounded up to the next integer, also when subtracting: 1.5 days are always 2 business days.
    *
    * @param {Duration | DurationLikeObject} duration
    * @returns {BusinessDateTime & DateTime}
@@ -243,7 +243,7 @@ export class BusinessDateTime {
     const amount = dur.as("days") || 0;
     const direction = amount > 0 ? 1 : -1;
 
-    let businessDays = Math.abs(Math.ceil(amount));
+    let businessDays = Math.ceil(Math.abs(amount));
 
     /** @type {BusinessDateTime & DateTime} */
     // @ts-ignore

@@ -102,13 +102,13 @@ Returns: Luxon `Duration` object representing the difference in business days. *
 
 ### `BusinessDateTime#plusBusiness(Duration): BusinessDateTime`
 
-Add a period of time to this `DateTime` and return the resulting `BusinessDateTime`. Any weekend days and holidays are skipped.
+Add a period of time to this `DateTime` and return the resulting `BusinessDateTime`. Any weekend days and holidays are skipped. The period is converted to days and rounded up to whole business days.
 
 ---
 
 ### `BusinessDateTime#minusBusiness(Duration): BusinessDateTime`
 
-Subtract a period of time to this `DateTime` and return the resulting `BusinessDateTime`. Any weekend days and holidays are skipped. `Duration` should be positive.
+Subtract a period of time to this `DateTime` and return the resulting `BusinessDateTime`. Any weekend days and holidays are skipped. `Duration` should be positive, and it is rounded up like in `plusBusiness`.
 
 ## Holiday Matchers
 

@@ -860,6 +860,23 @@ describe("BusinessDateTime", () => {
       expect(result.toISODate()).toBe("2024-12-20"); // Friday, skipping Thu and Wed, counting Tue and Mon.
     });
 
+    it("should round up fractional business day values like plusBusiness", () => {
+      const businessCalendar = createBusinessCalendar();
+
+      const start = businessCalendar(DateTime.fromISO("2024-01-05")); // Friday
+
+      // Should be same as subtracting 2
+      for (const days of [1.2, 1.7]) {
+        expect(start.minusBusiness({ days }).toISODate()).toBe("2024-01-03");
+        expect(start.plusBusiness({ days: -days }).toISODate()).toBe(
+          "2024-01-03"
+        );
+      }
+
+      // Should be same as subtracting 1
+      expect(start.minusBusiness({ hours: 2 }).toISODate()).toBe("2024-01-04");
+    });
+
     it("should correctly handle subtracting zero business days", () => {
       const businessCalendar = createBusinessCalendar();
 
