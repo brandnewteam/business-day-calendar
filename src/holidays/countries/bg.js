@@ -1,6 +1,5 @@
+import { DateTime } from "luxon";
 import { defineHoliday, isOrthodoxEasterOffset } from "../utils.js";
-
-/** @typedef {import("luxon").DateTime} DateTime */
 
 /**
  * A predicate that returns true when the given date is a holiday.
@@ -47,39 +46,47 @@ const fixedHolidayOn = (date) =>
   );
 
 /**
+ * Substitute days already computed, by year: day ("month-day") -> substituted holiday.
+ * @type {Map<number, Map<string, [number, number]>>}
+ */
+const substitutesByYear = new Map();
+
+/**
  * Implements Labour Code art. 154(2): when an official holiday other than the Easter
  * days falls on a Saturday or Sunday, the first (or first two) working days after it
- * are non-working. Returns the fixed-date holiday that the given date substitutes, or
- * undefined when the date is not a substitute day.
+ * are non-working. Returns the substitute days of a year, computed once per year.
  *
- * The non-working days preceding the date are replayed in order, so that consecutive
- * weekend holidays (e.g. December 25-26) are each compensated by a distinct working day.
+ * The days are replayed in order, so that consecutive weekend holidays (e.g. December
+ * 25-26) are each compensated by a distinct working day. Substitute days never cross
+ * into the next year: the latest possible one is December 28.
  *
- * @param {DateTime} date
- * @returns {[number, number] | undefined}
+ * @param {number} year
+ * @returns {Map<string, [number, number]>}
  */
-function substitutedHoliday(date) {
-  if (date.year < SUBSTITUTE_RULE_FROM) return undefined;
-  // Only a working day can be a substitute day
-  if (date.weekday > 5 || fixedHolidayOn(date) || isEasterHoliday(date)) {
-    return undefined;
-  }
+function getSubstitutes(year) {
+  const cached = substitutesByYear.get(year);
+  if (cached) return cached;
 
-  // Replay the previous two weeks: a block of consecutive non-working days is never
-  // longer than that, so the replay always starts from a plain working day.
+  /** @type {Map<string, [number, number]>} */
+  const substitutes = new Map();
   /** @type {Array<[number, number]>} */
   const pending = [];
-  let day = date.minus({ days: 14 });
-  for (let i = 0; i < 14; i++, day = day.plus({ days: 1 })) {
+  for (
+    let day = DateTime.utc(year, 1, 1);
+    day.year === year;
+    day = day.plus({ days: 1 })
+  ) {
     const holiday = fixedHolidayOn(day);
     if (day.weekday > 5) {
       if (holiday) pending.push(holiday);
-    } else if (!holiday && !isEasterHoliday(day)) {
-      pending.shift();
+    } else if (pending.length > 0 && !holiday && !isEasterHoliday(day)) {
+      const substituted = pending.shift();
+      if (substituted) substitutes.set(`${day.month}-${day.day}`, substituted);
     }
   }
 
-  return pending.shift();
+  substitutesByYear.set(year, substitutes);
+  return substitutes;
 }
 
 /**
@@ -93,12 +100,11 @@ function substitutedHoliday(date) {
  */
 const isFixedDateWithSubstitute = (month, day) => (date) => {
   if (date.month === month && date.day === day) return true;
-  const substituted = substitutedHoliday(date);
-  return (
-    substituted !== undefined &&
-    substituted[0] === month &&
-    substituted[1] === day
+  if (date.year < SUBSTITUTE_RULE_FROM) return false;
+  const substituted = getSubstitutes(date.year).get(
+    `${date.month}-${date.day}`
   );
+  return substituted?.[0] === month && substituted[1] === day;
 };
 
 /**

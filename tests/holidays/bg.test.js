@@ -85,6 +85,16 @@ describe("Bulgarian Holidays", () => {
     }
   });
 
+  it("should give the same answer whatever the time zone and the order of the queries", () => {
+    const labourDay2027 = DateTime.fromISO("2027-05-04", {
+      zone: "Pacific/Auckland",
+    });
+    // May 1, 2027 is Holy Saturday: the substitute day is Tuesday May 4
+    expect(bg.isLabourDay(labourDay2027)).toBe(true);
+    expect(bg.isLabourDay(DateTime.fromISO("2026-05-04"))).toBe(false);
+    expect(bg.isLabourDay(labourDay2027)).toBe(true);
+  });
+
   it("should not grant substitute days before 2017", () => {
     // May 1, 2016 is a Sunday
     expect(bg.isLabourDay(DateTime.fromISO("2016-05-01"))).toBe(true);
