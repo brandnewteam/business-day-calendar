@@ -14,7 +14,7 @@ To install the package using npm:
 npm install business-day-calendar luxon
 ```
 
-**NB:** Luxon is a peer dependency, so you need to have it installed as well.
+**NB:** Luxon is a peer dependency, so you need to have it installed as well, in version 3.7.0 or later.
 
 ## Usage
 
