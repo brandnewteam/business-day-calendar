@@ -90,6 +90,8 @@ Returns true if this DateTime is on a holiday, i.e. at least one of the `holiday
 
 Counts the number of business days between the current instance and another `DateTime`. Normally, the starting day is counted, but the end day is not. This way, there is one business day between today and tomorrow. Optionally, the starting day can be excluded from the count, resulting in an excluding range between two `DateTime`.
 
+The difference between the two times of day is added to the business days: from Friday at 9:00 to Monday at 18:00 there are 1 business day and 9 hours. Between two times of the same day the result is always 0. As with Luxon's `diff`, the result is negative when `otherDateTime` is later.
+
 - `otherDateTime`: A Luxon `DateTime` object to compare to.
 - `options` (optional):
   - `excludeStartingDay` (boolean): If `true`, excludes the starting day even if it is a business day. Defaults to `false`.

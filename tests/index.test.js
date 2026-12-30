@@ -340,6 +340,75 @@ describe("BusinessDateTime", () => {
       );
     });
 
+    it("should not lose a day when the later date has a later time", () => {
+      const businessCalendar = createBusinessCalendar();
+
+      const fri = businessCalendar(DateTime.fromISO("2024-01-05T09:00")); // Friday
+      const mon = businessCalendar(DateTime.fromISO("2024-01-08T18:00")); // Monday
+      const tue = businessCalendar(DateTime.fromISO("2024-01-09T18:30")); // Tuesday
+
+      expect(fri.diffBusinessDays(mon).toObject()).toStrictEqual({
+        days: -1,
+        hours: -9,
+      });
+      expect(mon.diffBusinessDays(fri).toObject()).toStrictEqual({
+        days: 1,
+        hours: 9,
+      });
+      expect(mon.diffBusinessDays(tue).toObject()).toStrictEqual({
+        days: -1,
+        minutes: -30,
+      });
+    });
+
+    it("should subtract the missing hours when the later date has an earlier time", () => {
+      const businessCalendar = createBusinessCalendar();
+
+      const fri = businessCalendar(DateTime.fromISO("2024-01-05T18:00")); // Friday
+      const mon = businessCalendar(DateTime.fromISO("2024-01-08T09:00")); // Monday
+
+      expect(fri.diffBusinessDays(mon).toObject()).toStrictEqual({
+        hours: -15,
+      });
+      expect(mon.diffBusinessDays(fri).toObject()).toStrictEqual({ hours: 15 });
+    });
+
+    it("should count whole days across daylight saving time changes", () => {
+      const businessCalendar = createBusinessCalendar({ weekendDays: [6, 7] });
+      const at = (date) =>
+        businessCalendar(DateTime.fromISO(date, { zone: "Europe/Rome" }));
+
+      // Clocks go forward on Sunday, March 29 and back on Sunday, October 25
+      for (const [friday, sunday, monday] of [
+        ["2026-03-27T09:00", "2026-03-29T09:00", "2026-03-30T09:00"],
+        ["2026-10-23T09:00", "2026-10-25T09:00", "2026-10-26T09:00"],
+      ]) {
+        for (const end of [sunday, monday]) {
+          expect(
+            at(friday).diffBusinessDays(at(end)).toObject()
+          ).toStrictEqual({ days: -1 });
+        }
+        expect(
+          at(monday).diffBusinessDays(at(friday)).toObject()
+        ).toStrictEqual({ days: 1 });
+      }
+    });
+
+    it("should compare dates of different zones in the zone of the first one", () => {
+      const businessCalendar = createBusinessCalendar({ weekendDays: [6, 7] });
+      const rome = businessCalendar(
+        DateTime.fromISO("2026-09-21T00:30", { zone: "Europe/Rome" }) // Monday
+      );
+      const newYork = DateTime.fromISO("2026-09-22T00:30", {
+        zone: "America/New_York", // 06:30 in Rome
+      });
+
+      expect(rome.diffBusinessDays(newYork).toObject()).toStrictEqual({
+        days: -1,
+        hours: -6,
+      });
+    });
+
     it("should work with either another BusinessDateTime or a plain DateTime", () => {
       const businessCalendar = createBusinessCalendar();
 
