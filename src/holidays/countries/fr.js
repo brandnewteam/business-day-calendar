@@ -119,7 +119,7 @@ export const getHolidays = () => [
  * holidays (nationwide + local ones), keyed by ISO 3166-2 code without the "FR-"
  * prefix: "57" (Moselle), "67" (Bas-Rhin) and "68" (Haut-Rhin), which observe
  * Good Friday and St. Stephen's Day under Alsace-Moselle local law.
- * @returns {Record<string, HolidayMatcher[]>}
+ * @returns {Record<"57" | "67" | "68", HolidayMatcher[]>}
  */
 export const getRegionalHolidays = () => {
   const alsaceMoselle = [...getHolidays(), isGoodFriday, isStStephensDay];

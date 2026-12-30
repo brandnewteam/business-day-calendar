@@ -14,7 +14,7 @@ To install the package using npm:
 npm install business-day-calendar luxon
 ```
 
-**NB:** Luxon is a peer dependency, so you need to have it installed as well.
+**NB:** Luxon is a peer dependency, so you need to have it installed as well, in version 3.7.0 or later.
 
 ## Usage
 
@@ -67,7 +67,7 @@ The **locale** defines which days are considered part of the **weekend**, and wi
 Creates a new Business Calendar instance with the given options:
 
 - `options` (optional):
-  - `holidayMatchers` (function[]): An array of functions `(date: DateTime) => boolean` to mark holidays. See the [Holiday Matchers](#holiday-matchers) section for predefined holiday matchers.
+  - `holidayMatchers` (function[]): An array of functions `(date: DateTime) => boolean` to mark holidays. See the [Holiday Matchers](#holiday-matchers) section for predefined holiday matchers. If present, it must be an array: anything else, such as the `undefined` of a region that does not exist, throws an error when a date is created.
   - `weekendDays` (number[]): ISO weekday numbers (1=Monday ... 7=Sunday). By default, weekend days are inferred from the current locale (either the Luxon global default locale or the locale set on the DateTime you pass in). Use this option **only** to override the weekend days derived from the locale. If not specified, the locale's weekend days are used.
 
 Returns: a `BusinessDateTime` factory function, a Business Calendar.
@@ -90,6 +90,8 @@ Returns true if this DateTime is on a holiday, i.e. at least one of the `holiday
 
 Counts the number of business days between the current instance and another `DateTime`. Normally, the starting day is counted, but the end day is not. This way, there is one business day between today and tomorrow. Optionally, the starting day can be excluded from the count, resulting in an excluding range between two `DateTime`.
 
+The difference between the two times of day is added to the business days: from Friday at 9:00 to Monday at 18:00 there are 1 business day and 9 hours. Between two times of the same day the result is always 0. As with Luxon's `diff`, the result is negative when `otherDateTime` is later.
+
 - `otherDateTime`: A Luxon `DateTime` object to compare to.
 - `options` (optional):
   - `excludeStartingDay` (boolean): If `true`, excludes the starting day even if it is a business day. Defaults to `false`.
@@ -100,13 +102,13 @@ Returns: Luxon `Duration` object representing the difference in business days. *
 
 ### `BusinessDateTime#plusBusiness(Duration): BusinessDateTime`
 
-Add a period of time to this `DateTime` and return the resulting `BusinessDateTime`. Any weekend days and holidays are skipped.
+Add a period of time to this `DateTime` and return the resulting `BusinessDateTime`. Any weekend days and holidays are skipped. The period is converted to days and rounded up to whole business days.
 
 ---
 
 ### `BusinessDateTime#minusBusiness(Duration): BusinessDateTime`
 
-Subtract a period of time to this `DateTime` and return the resulting `BusinessDateTime`. Any weekend days and holidays are skipped. `Duration` should be positive.
+Subtract a period of time to this `DateTime` and return the resulting `BusinessDateTime`. Any weekend days and holidays are skipped. `Duration` should be positive, and it is rounded up like in `plusBusiness`.
 
 ## Holiday Matchers
 

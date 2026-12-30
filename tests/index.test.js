@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { DateTime } from "luxon";
-import { createBusinessCalendar, BusinessDateTime } from "../src/index.js";
+import {
+  createBusinessCalendar,
+  BusinessDateTime,
+  holidays,
+} from "../src/index.js";
 import util from "node:util";
 
 /**
@@ -81,6 +85,20 @@ describe("BusinessDateTime", () => {
 
       expect(monday.isHoliday()).toBe(true);
       expect(monday.isBusinessDay()).toBe(false);
+    });
+
+    it("should reject holiday matchers that are not an array", () => {
+      // The code of Bavaria is "BY"
+      expect(
+        createBusinessCalendar({ holidayMatchers: holidays.DE.regions.BAY })
+      ).toThrow("Invalid holidayMatchers option");
+
+      expect(createBusinessCalendar({ holidayMatchers: null })).toThrow(
+        "Invalid holidayMatchers option"
+      );
+
+      expect(createBusinessCalendar({ holidayMatchers: [] })).not.toThrow();
+      expect(createBusinessCalendar({})).not.toThrow();
     });
 
     it("should respect the locale business days", () => {
@@ -340,6 +358,75 @@ describe("BusinessDateTime", () => {
       );
     });
 
+    it("should not lose a day when the later date has a later time", () => {
+      const businessCalendar = createBusinessCalendar();
+
+      const fri = businessCalendar(DateTime.fromISO("2024-01-05T09:00")); // Friday
+      const mon = businessCalendar(DateTime.fromISO("2024-01-08T18:00")); // Monday
+      const tue = businessCalendar(DateTime.fromISO("2024-01-09T18:30")); // Tuesday
+
+      expect(fri.diffBusinessDays(mon).toObject()).toStrictEqual({
+        days: -1,
+        hours: -9,
+      });
+      expect(mon.diffBusinessDays(fri).toObject()).toStrictEqual({
+        days: 1,
+        hours: 9,
+      });
+      expect(mon.diffBusinessDays(tue).toObject()).toStrictEqual({
+        days: -1,
+        minutes: -30,
+      });
+    });
+
+    it("should subtract the missing hours when the later date has an earlier time", () => {
+      const businessCalendar = createBusinessCalendar();
+
+      const fri = businessCalendar(DateTime.fromISO("2024-01-05T18:00")); // Friday
+      const mon = businessCalendar(DateTime.fromISO("2024-01-08T09:00")); // Monday
+
+      expect(fri.diffBusinessDays(mon).toObject()).toStrictEqual({
+        hours: -15,
+      });
+      expect(mon.diffBusinessDays(fri).toObject()).toStrictEqual({ hours: 15 });
+    });
+
+    it("should count whole days across daylight saving time changes", () => {
+      const businessCalendar = createBusinessCalendar({ weekendDays: [6, 7] });
+      const at = (date) =>
+        businessCalendar(DateTime.fromISO(date, { zone: "Europe/Rome" }));
+
+      // Clocks go forward on Sunday, March 29 and back on Sunday, October 25
+      for (const [friday, sunday, monday] of [
+        ["2026-03-27T09:00", "2026-03-29T09:00", "2026-03-30T09:00"],
+        ["2026-10-23T09:00", "2026-10-25T09:00", "2026-10-26T09:00"],
+      ]) {
+        for (const end of [sunday, monday]) {
+          expect(
+            at(friday).diffBusinessDays(at(end)).toObject()
+          ).toStrictEqual({ days: -1 });
+        }
+        expect(
+          at(monday).diffBusinessDays(at(friday)).toObject()
+        ).toStrictEqual({ days: 1 });
+      }
+    });
+
+    it("should compare dates of different zones in the zone of the first one", () => {
+      const businessCalendar = createBusinessCalendar({ weekendDays: [6, 7] });
+      const rome = businessCalendar(
+        DateTime.fromISO("2026-09-21T00:30", { zone: "Europe/Rome" }) // Monday
+      );
+      const newYork = DateTime.fromISO("2026-09-22T00:30", {
+        zone: "America/New_York", // 06:30 in Rome
+      });
+
+      expect(rome.diffBusinessDays(newYork).toObject()).toStrictEqual({
+        days: -1,
+        hours: -6,
+      });
+    });
+
     it("should work with either another BusinessDateTime or a plain DateTime", () => {
       const businessCalendar = createBusinessCalendar();
 
@@ -400,6 +487,29 @@ describe("BusinessDateTime", () => {
       });
 
       expect(diff.as("days")).toBe(-4); // 4 business days (Tue-Fri)
+    });
+
+    it("should not count the end day when excluding the starting day", () => {
+      const businessCalendar = createBusinessCalendar();
+      const mon = businessCalendar(DateTime.fromISO("2024-01-08T09:00")); // Monday
+      const tue = businessCalendar(DateTime.fromISO("2024-01-09T09:00")); // Tuesday
+      const wed = businessCalendar(DateTime.fromISO("2024-01-10T18:00")); // Wednesday
+      const options = { excludeStartingDay: true };
+
+      // There are no days between Monday and Tuesday
+      expect(mon.diffBusinessDays(tue, options).as("days")).toBe(0);
+      expect(tue.diffBusinessDays(mon, options).as("days")).toBe(0);
+
+      // Only the difference between the two times is left
+      expect(tue.diffBusinessDays(wed, options).toObject()).toStrictEqual({
+        hours: -9,
+      });
+
+      // Only Tuesday is between Monday and Wednesday
+      expect(mon.diffBusinessDays(wed, options).toObject()).toStrictEqual({
+        days: -1,
+        hours: -9,
+      });
     });
 
     it("should exclude starting day also when going backwards", () => {
@@ -789,6 +899,23 @@ describe("BusinessDateTime", () => {
       const result = start.minusBusiness({ days: 3 });
 
       expect(result.toISODate()).toBe("2024-12-20"); // Friday, skipping Thu and Wed, counting Tue and Mon.
+    });
+
+    it("should round up fractional business day values like plusBusiness", () => {
+      const businessCalendar = createBusinessCalendar();
+
+      const start = businessCalendar(DateTime.fromISO("2024-01-05")); // Friday
+
+      // Should be same as subtracting 2
+      for (const days of [1.2, 1.7]) {
+        expect(start.minusBusiness({ days }).toISODate()).toBe("2024-01-03");
+        expect(start.plusBusiness({ days: -days }).toISODate()).toBe(
+          "2024-01-03"
+        );
+      }
+
+      // Should be same as subtracting 1
+      expect(start.minusBusiness({ hours: 2 }).toISODate()).toBe("2024-01-04");
     });
 
     it("should correctly handle subtracting zero business days", () => {

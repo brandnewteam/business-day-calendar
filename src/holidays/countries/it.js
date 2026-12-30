@@ -188,7 +188,7 @@ export const getHolidays = () => [
  * addition to the nationwide ones, keyed by ISO 3166-2 code without the "IT-"
  * prefix: "BZ" (Autonomous Province of Bolzano / South Tyrol), which observes
  * Whit Monday.
- * @returns {Record<string, HolidayMatcher[]>}
+ * @returns {Record<"BZ", HolidayMatcher[]>}
  */
 export const getRegionalHolidays = () => ({
   BZ: [...getHolidays(), isWhitMonday],

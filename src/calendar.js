@@ -24,6 +24,16 @@ export const createBusinessCalendar = (options) => {
   };
 };
 
+/**
+ * Returns the time shown by the clock as milliseconds from midnight. Unlike the time elapsed
+ * since the start of the day, it is not affected by daylight saving time changes.
+ *
+ * @param {DateTime} date
+ * @returns {number}
+ */
+const getTimeOfDay = (date) =>
+  ((date.hour * 60 + date.minute) * 60 + date.second) * 1000 + date.millisecond;
+
 export class BusinessDateTime {
   /**
    * @private
@@ -64,6 +74,10 @@ export class BusinessDateTime {
 
     const opts = options || {};
 
+    // A missing group (e.g. a region that does not exist) must not result in a calendar without holidays
+    if ("holidayMatchers" in opts && !Array.isArray(opts.holidayMatchers)) {
+      throw new Error("Invalid holidayMatchers option: it must be an array");
+    }
     this._bcHolidayMatchers = opts.holidayMatchers || [];
 
     // This option is generally passed by the createBusinessCalendar function, not when recreating the object
@@ -144,6 +158,8 @@ export class BusinessDateTime {
    * Counts the amount of business days between two DateTimes as a Duration.
    * The starting day is included, unless the option to exclude it is set.
    * The end day is **not** included in the count.
+   * The difference between the two times of day is added to the business days, except when
+   * both DateTimes are on the same day: in that case the result is always 0.
    *
    * @param {DateTime} otherDateTime - the DateTime to compare this one to
    * @param {Object} [options] - options for the comparison
@@ -170,7 +186,8 @@ export class BusinessDateTime {
 
     /** @type {BusinessDateTime & DateTime} */
     // @ts-ignore
-    const end = otherDateTime.startOf("day");
+    const other = otherDateTime.setZone(this._DT.zone);
+    const end = other.startOf("day");
 
     if (start.hasSame(end, "day")) {
       return Duration.fromObject({ days: 0 });
@@ -183,54 +200,33 @@ export class BusinessDateTime {
       if (start.isBusinessDay() && opts.excludeStartingDay) {
         start = start.plus({ days: 1 });
       }
-      do {
+      while (start._DT.valueOf() < end.valueOf()) {
         if (start.isBusinessDay()) {
           businessDays++;
         }
         start = start.plus({ days: 1 });
-      } while (start._DT.valueOf() < end.valueOf());
+      }
 
       // Backwards in time
     } else {
       if (start.isBusinessDay() && opts.excludeStartingDay) {
         start = start.minus({ days: 1 });
       }
-      do {
+      while (start._DT.valueOf() > end.valueOf()) {
         if (start.isBusinessDay()) {
           businessDays--;
         }
         start = start.minus({ days: 1 });
-      } while (start._DT.valueOf() > end.valueOf());
+      }
     }
 
-    // If we ask for days already in the diff call, there could be floating point rounding issues when converting to days.
-    const originalDiff = this._DT.diff(otherDateTime, "milliseconds");
-
-    // We convert the difference to days as a floating point number.
-    const everyDayFloat = originalDiff.as("days");
-
-    // We get the difference of "complete" or "full" days between the two dates. Since the number
-    // can be negative (depending on the direction of the diff), we need to either round up or down.
-    // We then discard the sign to help with the calculation of non-business days.
-    const anyDayInt = Math.abs(
-      otherIsLater ? Math.floor(everyDayFloat) : Math.ceil(everyDayFloat)
-    );
-
-    // Once we have the total amount of days and the business days, we can calculate the non-business days
-    // so we can add/subtract them from the original diff.
-    const businessDaysInt = Math.abs(businessDays);
-    const nonBusinessDaysInt = anyDayInt - businessDaysInt;
-
-    let businessDiff;
-
-    // When the diff method is called passing another DateTime as an argument which is later in time,
-    // the resulting Duration should be negative, and vice versa. So we add when otherIsLater is true and
-    // subtract when it's false.
-    if (otherIsLater) {
-      businessDiff = originalDiff.plus({ days: nonBusinessDaysInt });
-    } else {
-      businessDiff = originalDiff.minus({ days: nonBusinessDaysInt });
-    }
+    // The days are already counted, so only the difference between the two times of day is missing.
+    // It can't be taken from the diff in milliseconds, because days are not always 24 hours long.
+    // When the other DateTime is later in time the resulting Duration should be negative, and
+    // vice versa, while businessDays has the opposite sign.
+    const businessDiff = Duration.fromMillis(
+      getTimeOfDay(this._DT) - getTimeOfDay(other)
+    ).minus({ days: businessDays });
 
     return businessDiff
       .shiftTo("days", "hours", "minutes", "seconds", "milliseconds")
@@ -240,7 +236,7 @@ export class BusinessDateTime {
 
   /**
    * Add the specified amount of business time to the current DateTime. Example: adding 1 week will add 7 **working** days.
-   * Fractional values are rounded up to the next integer.
+   * Fractional values are rounded up to the next integer, also when subtracting: 1.5 days are always 2 business days.
    *
    * @param {Duration | DurationLikeObject} duration
    * @returns {BusinessDateTime & DateTime}
@@ -251,7 +247,7 @@ export class BusinessDateTime {
     const amount = dur.as("days") || 0;
     const direction = amount > 0 ? 1 : -1;
 
-    let businessDays = Math.abs(Math.ceil(amount));
+    let businessDays = Math.ceil(Math.abs(amount));
 
     /** @type {BusinessDateTime & DateTime} */
     // @ts-ignore

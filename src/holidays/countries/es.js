@@ -342,6 +342,14 @@ const getRegion = (region, rules) => {
 };
 
 /**
+ * ISO 3166-2 codes of the regions, without the "ES-" prefix.
+ * @typedef {(
+ *   | "AN" | "AR" | "AS" | "CB" | "CE" | "CL" | "CM" | "CN" | "CT" | "EX"
+ *   | "GA" | "IB" | "MC" | "MD" | "ML" | "NC" | "PV" | "RI" | "VC"
+ * )} SpanishRegion
+ */
+
+/**
  * Returns the public holiday matchers of each autonomous community and autonomous
  * city (nationwide + regional ones), keyed by ISO 3166-2 code without the "ES-"
  * prefix.
@@ -354,7 +362,7 @@ const getRegion = (region, rules) => {
  * Never modelled: the municipal holidays, the island holidays of Canarias and the
  * replacement of a holiday with June 17 in Arán (Cataluña).
  *
- * @returns {Record<string, HolidayMatcher[]>}
+ * @returns {Record<SpanishRegion, HolidayMatcher[]>}
  */
 export const getRegionalHolidays = () => ({
   AN: getRegion("AN", [isHolyThursday, isAndalusiaDay]),

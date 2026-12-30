@@ -184,13 +184,21 @@ export const getHolidays = () => [
 ];
 
 /**
+ * ISO 3166-2 codes of the regions, without the "DE-" prefix.
+ * @typedef {(
+ *   | "BW" | "BY" | "BE" | "BB" | "HB" | "HH" | "HE" | "MV" | "NI" | "NW"
+ *   | "RP" | "SL" | "SN" | "ST" | "SH" | "TH"
+ * )} GermanRegion
+ */
+
+/**
  * Returns the public holiday matchers of each Land (nationwide + regional ones),
  * keyed by ISO 3166-2 code without the "DE-" prefix.
  *
  * Not modelled: the municipality-level exceptions to Mariä Himmelfahrt in BY,
  * Fronleichnam in some SN/TH municipalities, the Augsburg Friedensfest (August 8),
  * and the one-off nationwide Reformationstag of 2017.
- * @returns {Record<string, HolidayMatcher[]>}
+ * @returns {Record<GermanRegion, HolidayMatcher[]>}
  */
 export const getRegionalHolidays = () => ({
   BW: [...getHolidays(), isEpiphany, isCorpusChristi, isAllSaintsDay],
