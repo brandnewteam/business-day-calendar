@@ -21,11 +21,45 @@ const output = {
   preserveModulesRoot: "src",
 };
 
+/**
+ * Writes the ESM main entry point with `export { … } from "…"` statements only.
+ * Rolldown splits each of them into an `import` and an `export`, and then Turbopack
+ * keeps the whole file, together with the holidays of every country.
+ * @returns {import("rolldown").Plugin}
+ */
+const pureReexports = () => ({
+  name: "pure-reexports",
+  renderChunk(code, chunk) {
+    if (chunk.fileName !== "index.mjs") return null;
+
+    const { body } = this.parse(code);
+    const imports = body.filter((node) => node.type === "ImportDeclaration");
+    const others = body.filter((node) => node.type !== "ImportDeclaration");
+
+    const onlyReexports = others.every(
+      (node) =>
+        node.type === "ExportNamedDeclaration" &&
+        !node.declaration &&
+        node.specifiers.every((s) => s.local.name === s.exported.name)
+    );
+    if (!onlyReexports) {
+      this.error("src/index.js must only contain re-exports");
+    }
+
+    return imports
+      .map(({ start, end }) =>
+        code.slice(start, end).replace(/^import/, "export")
+      )
+      .join("\n");
+  },
+});
+
 export default defineConfig([
   {
     input,
     output: { ...output, format: "esm", entryFileNames: "[name].mjs" },
     external: ["luxon"],
+    plugins: [pureReexports()],
   },
   {
     input,

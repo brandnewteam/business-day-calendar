@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { rolldown } from "rolldown";
 
 // These tests load the built package by its own name, so that they go through the
@@ -35,7 +35,7 @@ const listMismatches = `(holidays, modules) =>
     return actual.length !== expected.length || actual.some((m, i) => m !== expected[i]);
   })`;
 
-/** Bundles the code of a consumer the way a web app would and returns the result. */
+/** Bundles the code of a consumer the way a web app would and returns the chunk. */
 const bundle = async (code) => {
   const entry = join(ROOT, "consumer.js");
   const build = await rolldown({
@@ -51,8 +51,16 @@ const bundle = async (code) => {
   });
   const { output } = await build.generate({ format: "esm" });
   await build.close();
-  return output[0].code;
+  return output[0];
 };
+
+/** Lists the countries that have any code in a bundled chunk. */
+const listBundledCountries = ({ modules }) =>
+  Object.keys(modules)
+    .filter((id) => dirname(id) === join(ROOT, "dist/holidays/countries"))
+    .filter((id) => modules[id].renderedLength > 0)
+    .map((id) => basename(id, ".mjs"))
+    .sort();
 
 describe("Built package", () => {
   beforeAll(() => {
@@ -101,7 +109,7 @@ describe("Built package", () => {
   });
 
   it("should bundle only the imported countries", async () => {
-    const code = await bundle(`
+    const { code } = await bundle(`
       import { createBusinessCalendar } from "business-day-calendar";
       import { getHolidays } from "business-day-calendar/holidays/it";
       export const calendar = createBusinessCalendar({ holidayMatchers: getHolidays() });
@@ -112,8 +120,44 @@ describe("Built package", () => {
     expect(code).not.toContain("Thanksgiving Day");
   });
 
+  it("should bundle only the combined countries", async () => {
+    const chunk = await bundle(`
+      import { createBusinessCalendar, combineHolidays } from "business-day-calendar";
+      import { getHolidays as getItalianHolidays } from "business-day-calendar/holidays/it";
+      import { getHolidays as getSammarineseHolidays } from "business-day-calendar/holidays/sm";
+      export const calendar = createBusinessCalendar({
+        holidayMatchers: combineHolidays(getItalianHolidays(), getSammarineseHolidays()),
+      });
+    `);
+
+    expect(listBundledCountries(chunk)).toEqual(["it", "sm"]);
+  });
+
+  it("should bundle every country with the holidays object", async () => {
+    const chunk = await bundle(`
+      import { holidays } from "business-day-calendar";
+      export const matchers = holidays.IT.all;
+    `);
+
+    expect(listBundledCountries(chunk)).toEqual(
+      [...countries, "es-calendars"].sort()
+    );
+  });
+
+  // Rolldown drops the unused countries even when this file has more than that, but
+  // Turbopack does not: this is the only check that covers it.
+  it("should have nothing but re-exports in the main entry point", () => {
+    const statements = readFileSync(join(ROOT, "dist/index.mjs"), "utf8")
+      .trim()
+      .split("\n");
+
+    for (const statement of statements) {
+      expect(statement).toMatch(/^export \{ [^{}]+ \} from "\.\/[^"]+";$/);
+    }
+  });
+
   it("should not bundle any country with the calendar alone", async () => {
-    const code = await bundle(`
+    const { code } = await bundle(`
       import { createBusinessCalendar } from "business-day-calendar";
       export const calendar = createBusinessCalendar();
     `);

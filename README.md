@@ -171,6 +171,8 @@ const calendar = createBusinessCalendar({
 
 Every module also exports its single matchers, such as `isEpiphany` in `business-day-calendar/holidays/it`.
 
+Only `holidays` contains the countries: the other exports of `business-day-calendar`, such as `combineHolidays` and `listHolidays`, do not add any of them to the bundle.
+
 ### Listing Holidays
 
 `listHolidays(holidayMatchers, year)` returns the holidays of a given year as `{ name, month, day }` objects, sorted by date. It works with any set of matchers: a predefined group, a combination of groups, or your own.
