@@ -55,6 +55,7 @@ describe("Portuguese Holidays", () => {
   it("should list the 2026 holidays of Madeira (30)", () => {
     expect(listHolidays(pt.getRegionalHolidays()["30"], 2026)).toEqual([
       { name: "Ano Novo", month: 1, day: 1 },
+      { name: "Dia da Autonomia", month: 4, day: 2 },
       { name: "Sexta-feira Santa", month: 4, day: 3 },
       { name: "Domingo de Páscoa", month: 4, day: 5 },
       { name: "Dia da Liberdade", month: 4, day: 25 },
@@ -74,6 +75,13 @@ describe("Portuguese Holidays", () => {
       { name: "Natal", month: 12, day: 25 },
       { name: "Primeira Oitava", month: 12, day: 26 },
     ]);
+  });
+
+  it("should observe the Madeira Autonomy Day only from 2025", () => {
+    const madeira = pt.getRegionalHolidays()["30"];
+    const autonomyDay = { name: "Dia da Autonomia", month: 4, day: 2 };
+    expect(listHolidays(madeira, 2024)).not.toContainEqual(autonomyDay);
+    expect(listHolidays(madeira, 2025)).toContainEqual(autonomyDay);
   });
 
   it("should expose both autonomous regions and include the nationwide holidays in each", () => {

@@ -70,6 +70,15 @@ export const isAllSaintsDay = defineHoliday(
 );
 
 /**
+ * Checks if the date is Christmas Eve (December 24), a public holiday from 2026
+ * (Act LXXII of 2026, amending Section 102 of the Labour Code)
+ */
+export const isChristmasEve = defineHoliday(
+  "Szenteste",
+  (date) => date.year >= 2026 && date.month === 12 && date.day === 24
+);
+
+/**
  * Checks if the date is Christmas Day (December 25)
  */
 export const isChristmasDay = defineHoliday("Karácsony", isFixedDate(12, 25));
@@ -100,6 +109,7 @@ export const getHolidays = () => [
   isStateFoundationDay,
   isRevolutionDay1956,
   isAllSaintsDay,
+  isChristmasEve,
   isChristmasDay,
   isSecondChristmasDay,
 ];

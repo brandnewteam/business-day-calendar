@@ -37,6 +37,15 @@ export const isEasterSunday = defineHoliday(
 );
 
 /**
+ * Checks if the date is Autonomy Day (April 2, Madeira only), observed from 2025
+ * (Decreto Legislativo Regional n.º 17/2024/M)
+ */
+export const isMadeiraAutonomyDay = defineHoliday(
+  "Dia da Autonomia",
+  (date) => date.year >= 2025 && date.month === 4 && date.day === 2
+);
+
+/**
  * Checks if the date is Freedom Day (April 25)
  */
 export const isFreedomDay = defineHoliday(
@@ -167,5 +176,5 @@ export const getHolidays = () => [
  */
 export const getRegionalHolidays = () => ({
   20: [...getHolidays(), isWhitMonday],
-  30: [...getHolidays(), isMadeiraDay, isFirstOctave],
+  30: [...getHolidays(), isMadeiraAutonomyDay, isMadeiraDay, isFirstOctave],
 });

@@ -22,9 +22,18 @@ describe("Hungarian Holidays", () => {
         day: 23,
       },
       { name: "Mindenszentek", month: 11, day: 1 },
+      { name: "Szenteste", month: 12, day: 24 },
       { name: "Karácsony", month: 12, day: 25 },
       { name: "Karácsony másnapja", month: 12, day: 26 },
     ]);
+  });
+
+  it("should treat Christmas Eve as a holiday only from 2026", () => {
+    const christmasEve = { name: "Szenteste", month: 12, day: 24 };
+    expect(listHolidays(hu.getHolidays(), 2025)).not.toContainEqual(
+      christmasEve
+    );
+    expect(listHolidays(hu.getHolidays(), 2027)).toContainEqual(christmasEve);
   });
 
   it("should treat Good Friday as a holiday only from 2017", () => {
