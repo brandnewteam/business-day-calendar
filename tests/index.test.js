@@ -489,6 +489,29 @@ describe("BusinessDateTime", () => {
       expect(diff.as("days")).toBe(-4); // 4 business days (Tue-Fri)
     });
 
+    it("should not count the end day when excluding the starting day", () => {
+      const businessCalendar = createBusinessCalendar();
+      const mon = businessCalendar(DateTime.fromISO("2024-01-08T09:00")); // Monday
+      const tue = businessCalendar(DateTime.fromISO("2024-01-09T09:00")); // Tuesday
+      const wed = businessCalendar(DateTime.fromISO("2024-01-10T18:00")); // Wednesday
+      const options = { excludeStartingDay: true };
+
+      // There are no days between Monday and Tuesday
+      expect(mon.diffBusinessDays(tue, options).as("days")).toBe(0);
+      expect(tue.diffBusinessDays(mon, options).as("days")).toBe(0);
+
+      // Only the difference between the two times is left
+      expect(tue.diffBusinessDays(wed, options).toObject()).toStrictEqual({
+        hours: -9,
+      });
+
+      // Only Tuesday is between Monday and Wednesday
+      expect(mon.diffBusinessDays(wed, options).toObject()).toStrictEqual({
+        days: -1,
+        hours: -9,
+      });
+    });
+
     it("should exclude starting day also when going backwards", () => {
       const businessCalendar = createBusinessCalendar();
       const start = businessCalendar(DateTime.fromISO("2024-01-15")); // Monday

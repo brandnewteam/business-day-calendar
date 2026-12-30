@@ -200,24 +200,24 @@ export class BusinessDateTime {
       if (start.isBusinessDay() && opts.excludeStartingDay) {
         start = start.plus({ days: 1 });
       }
-      do {
+      while (start._DT.valueOf() < end.valueOf()) {
         if (start.isBusinessDay()) {
           businessDays++;
         }
         start = start.plus({ days: 1 });
-      } while (start._DT.valueOf() < end.valueOf());
+      }
 
       // Backwards in time
     } else {
       if (start.isBusinessDay() && opts.excludeStartingDay) {
         start = start.minus({ days: 1 });
       }
-      do {
+      while (start._DT.valueOf() > end.valueOf()) {
         if (start.isBusinessDay()) {
           businessDays--;
         }
         start = start.minus({ days: 1 });
-      } while (start._DT.valueOf() > end.valueOf());
+      }
     }
 
     // The days are already counted, so only the difference between the two times of day is missing.
