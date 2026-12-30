@@ -144,6 +144,33 @@ const combinedCalendar = createBusinessCalendar({
 });
 ```
 
+### Importing Only the Countries You Need
+
+The `holidays` object contains every country, so importing it adds all of them to a client-side bundle. If the size matters, import the countries one by one from `business-day-calendar/holidays/<country>`, where `<country>` is the lowercase ISO code:
+
+```javascript
+import { createBusinessCalendar, combineHolidays } from "business-day-calendar";
+import { getHolidays as getItalianHolidays } from "business-day-calendar/holidays/it";
+import { getHolidays as getSammarineseHolidays } from "business-day-calendar/holidays/sm";
+
+const calendar = createBusinessCalendar({
+  holidayMatchers: combineHolidays(
+    getItalianHolidays(),
+    getSammarineseHolidays()
+  ),
+});
+```
+
+| `holidays` object        | Country module                                   |
+| ------------------------ | ------------------------------------------------ |
+| `holidays.XX.all`        | `getHolidays()` (`getHolidays(true)` for Greece) |
+| `holidays.XX.regions.YY` | `getRegionalHolidays().YY`                       |
+| `holidays.GR.statutory`  | `getHolidays()`                                  |
+| `holidays.NL.official`   | `getOfficialHolidays()`                          |
+| `holidays.US.federal`    | `getHolidays(true)`                              |
+
+Every module also exports its single matchers, such as `isEpiphany` in `business-day-calendar/holidays/it`.
+
 ### Listing Holidays
 
 `listHolidays(holidayMatchers, year)` returns the holidays of a given year as `{ name, month, day }` objects, sorted by date. It works with any set of matchers: a predefined group, a combination of groups, or your own.

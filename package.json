@@ -17,6 +17,17 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./holidays/es-calendars": null,
+    "./holidays/*": {
+      "import": {
+        "types": "./dist/holidays/countries/*.d.ts",
+        "default": "./dist/holidays/countries/*.mjs"
+      },
+      "require": {
+        "types": "./dist/holidays/countries/*.d.cts",
+        "default": "./dist/holidays/countries/*.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": false,
