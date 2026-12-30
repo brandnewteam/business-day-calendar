@@ -1,11 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { DateTime } from "luxon";
 import * as es from "../../src/holidays/countries/es.js";
+import { REGIONAL_CALENDARS } from "../../src/holidays/countries/es-calendars.js";
 import { listHolidays } from "../../src/holidays/index.js";
 
-// Easter Sunday 2026 is on April 5. Sources: BOE-A-2025-21667 (calendario laboral 2026).
-// November 1 and December 6 fall on a Sunday in 2026; the Monday substitutions decreed
-// by most communities are not modelled, so the statutory dates are expected here.
+// Easter Sunday 2026 is on April 5. Sources: the calendarios laborales published in the
+// BOE (BOE-A-2025-21667 for 2026, BOE-A-2026-21254 for 2027). A national holiday falling on
+// a Sunday keeps its own date in every set; the Monday observed instead is a regional extra.
 const NATIONAL_2026 = [
   { name: "Año Nuevo", month: 1, day: 1 },
   { name: "Epifanía del Señor", month: 1, day: 6 },
@@ -69,47 +70,12 @@ describe("Spanish Holidays", () => {
     expect(listHolidays(es.getRegionalHolidays().GA, 2026)).toEqual([
       { name: "Año Nuevo", month: 1, day: 1 },
       { name: "Epifanía del Señor", month: 1, day: 6 },
+      { name: "San José", month: 3, day: 19 },
       { name: "Jueves Santo", month: 4, day: 2 },
       { name: "Viernes Santo", month: 4, day: 3 },
-      { name: "Fiesta del Trabajo", month: 5, day: 1 },
-      { name: "Día de las Letras Gallegas", month: 5, day: 17 },
-      { name: "Día Nacional de Galicia", month: 7, day: 25 },
-      { name: "Asunción de la Virgen", month: 8, day: 15 },
-      { name: "Fiesta Nacional de España", month: 10, day: 12 },
-      { name: "Todos los Santos", month: 11, day: 1 },
-      { name: "Día de la Constitución Española", month: 12, day: 6 },
-      { name: "Inmaculada Concepción", month: 12, day: 8 },
-      { name: "Navidad", month: 12, day: 25 },
-    ]);
-  });
-
-  it("should list the 2026 holidays of the Comunitat Valenciana", () => {
-    expect(listHolidays(es.getRegionalHolidays().VC, 2026)).toEqual([
-      { name: "Año Nuevo", month: 1, day: 1 },
-      { name: "Epifanía del Señor", month: 1, day: 6 },
-      { name: "Viernes Santo", month: 4, day: 3 },
-      { name: "Lunes de Pascua", month: 4, day: 6 },
       { name: "Fiesta del Trabajo", month: 5, day: 1 },
       { name: "San Juan", month: 6, day: 24 },
-      { name: "Asunción de la Virgen", month: 8, day: 15 },
-      { name: "Día de la Comunitat Valenciana", month: 10, day: 9 },
-      { name: "Fiesta Nacional de España", month: 10, day: 12 },
-      { name: "Todos los Santos", month: 11, day: 1 },
-      { name: "Día de la Constitución Española", month: 12, day: 6 },
-      { name: "Inmaculada Concepción", month: 12, day: 8 },
-      { name: "Navidad", month: 12, day: 25 },
-    ]);
-  });
-
-  it("should list the 2026 holidays of Castilla-La Mancha", () => {
-    expect(listHolidays(es.getRegionalHolidays().CM, 2026)).toEqual([
-      { name: "Año Nuevo", month: 1, day: 1 },
-      { name: "Epifanía del Señor", month: 1, day: 6 },
-      { name: "Jueves Santo", month: 4, day: 2 },
-      { name: "Viernes Santo", month: 4, day: 3 },
-      { name: "Fiesta del Trabajo", month: 5, day: 1 },
-      { name: "Día de Castilla-La Mancha", month: 5, day: 31 },
-      { name: "Corpus Christi", month: 6, day: 4 },
+      { name: "Día Nacional de Galicia", month: 7, day: 25 },
       { name: "Asunción de la Virgen", month: 8, day: 15 },
       { name: "Fiesta Nacional de España", month: 10, day: 12 },
       { name: "Todos los Santos", month: 11, day: 1 },
@@ -132,75 +98,112 @@ describe("Spanish Holidays", () => {
     }
   });
 
-  it("should observe Holy Thursday everywhere except in Cataluña and the Comunitat Valenciana", () => {
+  /** Regional holidays of every territory, as "month-day name" */
+  const extras = (year) => {
     const regional = es.getRegionalHolidays();
-    for (const region of REGIONS) {
-      const hasHolyThursday = regional[region].includes(es.isHolyThursday);
-      expect(hasHolyThursday, region).toBe(!["CT", "VC"].includes(region));
-    }
-  });
-
-  it("should list the 2026 regional extras of each territory", () => {
-    const regional = es.getRegionalHolidays();
-    const extras = Object.fromEntries(
+    const format = (h) => `${h.month}-${h.day} ${h.name}`;
+    const national = listHolidays(es.getHolidays(), year).map(format);
+    return Object.fromEntries(
       REGIONS.map((region) => [
         region,
-        listHolidays(regional[region], 2026)
-          .filter(
-            (h) =>
-              !NATIONAL_2026.some(
-                (n) => n.name === h.name && n.month === h.month
-              )
-          )
-          .map((h) => `${h.month}-${h.day} ${h.name}`),
+        listHolidays(regional[region], year)
+          .map(format)
+          .filter((h) => !national.includes(h)),
       ])
     );
-    expect(extras).toEqual({
-      AN: ["2-28 Día de Andalucía", "4-2 Jueves Santo"],
-      AR: ["4-2 Jueves Santo", "4-23 San Jorge / Día de Aragón"],
-      AS: ["4-2 Jueves Santo", "9-8 Día de Asturias"],
+  };
+
+  it("should follow the BOE calendar of 2027 in every territory", () => {
+    const HOLY_THURSDAY = "3-25 Jueves Santo";
+    const EASTER_MONDAY = "3-29 Lunes de Pascua";
+    const SAINT_JOSEPH = "3-19 San José";
+    // August 15, 2027 is a Sunday
+    const ASSUMPTION = "8-16 Asunción de la Virgen";
+    expect(extras(2027)).toEqual({
+      // February 28, 2027 is a Sunday
+      AN: ["3-1 Día de Andalucía", HOLY_THURSDAY, ASSUMPTION],
+      AR: [HOLY_THURSDAY, "4-23 San Jorge / Día de Aragón", ASSUMPTION],
+      AS: [HOLY_THURSDAY, ASSUMPTION, "9-8 Día de Asturias"],
       CB: [
-        "4-2 Jueves Santo",
+        HOLY_THURSDAY,
         "7-28 Día de las Instituciones de Cantabria",
         "9-15 La Bien Aparecida",
       ],
       CE: [
-        "4-2 Jueves Santo",
+        HOLY_THURSDAY,
+        "5-17 Fiesta del Sacrificio (Eid al-Adha)",
         "8-5 Nuestra Señora de África",
-        "9-2 Día de Ceuta",
       ],
-      CL: ["4-2 Jueves Santo", "4-23 Fiesta de Castilla y León"],
+      CL: [HOLY_THURSDAY, "4-23 Fiesta de Castilla y León", ASSUMPTION],
       CM: [
-        "4-2 Jueves Santo",
+        HOLY_THURSDAY,
+        "5-27 Corpus Christi",
         "5-31 Día de Castilla-La Mancha",
-        "6-4 Corpus Christi",
       ],
-      CN: ["4-2 Jueves Santo", "5-30 Día de Canarias"],
-      CT: [
-        "4-6 Lunes de Pascua",
-        "6-24 San Juan",
-        "9-11 Fiesta Nacional de Cataluña",
-        "12-26 San Esteban",
+      CN: [HOLY_THURSDAY, ASSUMPTION],
+      CT: [EASTER_MONDAY, "6-24 San Juan", "9-11 Fiesta Nacional de Cataluña"],
+      EX: [
+        HOLY_THURSDAY,
+        "9-8 Día de Extremadura",
+        "10-11 Asunción de la Virgen",
       ],
-      EX: ["4-2 Jueves Santo", "9-8 Día de Extremadura"],
-      GA: [
-        "4-2 Jueves Santo",
-        "5-17 Día de las Letras Gallegas",
-        "7-25 Día Nacional de Galicia",
+      GA: [SAINT_JOSEPH, HOLY_THURSDAY, "5-17 Día de las Letras Gallegas"],
+      IB: ["3-1 Día de les Illes Balears", HOLY_THURSDAY, EASTER_MONDAY],
+      MC: [SAINT_JOSEPH, HOLY_THURSDAY, "6-9 Día de la Región de Murcia"],
+      MD: [SAINT_JOSEPH, HOLY_THURSDAY, ASSUMPTION],
+      ML: [
+        "3-10 Fiesta del Eid al-Fitr",
+        HOLY_THURSDAY,
+        "5-17 Fiesta del Sacrificio (Eid al-Adha)",
       ],
-      IB: ["3-1 Día de les Illes Balears", "4-2 Jueves Santo"],
-      MC: ["4-2 Jueves Santo", "6-9 Día de la Región de Murcia"],
-      MD: ["4-2 Jueves Santo", "5-2 Fiesta de la Comunidad de Madrid"],
-      ML: ["4-2 Jueves Santo"],
-      NC: ["4-2 Jueves Santo", "4-6 Lunes de Pascua"],
-      PV: ["4-2 Jueves Santo", "4-6 Lunes de Pascua"],
-      RI: ["4-2 Jueves Santo", "4-6 Lunes de Pascua", "6-9 Día de La Rioja"],
-      VC: [
-        "4-6 Lunes de Pascua",
-        "6-24 San Juan",
-        "10-9 Día de la Comunitat Valenciana",
+      NC: [SAINT_JOSEPH, HOLY_THURSDAY, EASTER_MONDAY],
+      PV: [
+        HOLY_THURSDAY,
+        EASTER_MONDAY,
+        "10-7 Aniversario del Primer Gobierno Vasco",
       ],
+      RI: [HOLY_THURSDAY, EASTER_MONDAY, "6-9 Día de La Rioja"],
+      VC: [SAINT_JOSEPH, EASTER_MONDAY, "10-9 Día de la Comunitat Valenciana"],
     });
+  });
+
+  it("should observe on Monday the national holidays moved from a Sunday", () => {
+    // November 1 and December 6, 2026 are Sundays
+    const { MD, CT } = extras(2026);
+    expect(MD).toContain("11-2 Todos los Santos");
+    expect(MD).toContain("12-7 Día de la Constitución Española");
+    expect(CT).not.toContain("11-2 Todos los Santos");
+    expect(CT).not.toContain("12-7 Día de la Constitución Española");
+  });
+
+  it("should fall back to the stable rules when no BOE calendar is available", () => {
+    // Easter Sunday 2035 is on March 25
+    const { AN, CE, MC, VC } = extras(2035);
+    expect(AN).toEqual(["2-28 Día de Andalucía", "3-22 Jueves Santo"]);
+    expect(CE).toEqual(["3-22 Jueves Santo", "8-5 Nuestra Señora de África"]);
+    expect(MC).toEqual([
+      "3-19 San José",
+      "3-22 Jueves Santo",
+      "6-9 Día de la Región de Murcia",
+    ]);
+    expect(VC).toEqual([
+      "3-19 San José",
+      "3-26 Lunes de Pascua",
+      "10-9 Día de la Comunitat Valenciana",
+    ]);
+  });
+
+  it("should only contain valid dates and region codes in the BOE calendars", () => {
+    for (const [year, entries] of Object.entries(REGIONAL_CALENDARS)) {
+      for (const [name, month, day, regions] of entries) {
+        const date = DateTime.utc(Number(year), month, day);
+        expect(date.isValid, `${year} ${name}`).toBe(true);
+        expect(date.weekday, `${year} ${name}`).not.toBe(7);
+        for (const region of regions.split(" ")) {
+          expect(REGIONS, `${year} ${name}`).toContain(region);
+        }
+      }
+    }
   });
 
   it("should compute the Easter-based holidays from Easter Sunday", () => {

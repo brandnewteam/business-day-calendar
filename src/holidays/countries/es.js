@@ -1,6 +1,8 @@
 import { defineHoliday, isFixedDate, isEasterOffset } from "../utils.js";
+import { REGIONAL_CALENDARS } from "./es-calendars.js";
 
 /** @typedef {import("luxon").DateTime} DateTime */
+/** @typedef {import("../utils.js").NamedHolidayMatcher} NamedHolidayMatcher */
 
 /**
  * A predicate that returns true when the given date is a holiday.
@@ -13,18 +15,10 @@ import { defineHoliday, isFixedDate, isEasterOffset } from "../utils.js";
  * Spanish public holidays (fiestas laborales), as listed every year by the
  * Dirección General de Trabajo in the BOE (Real Decreto 2001/1983, art. 45).
  *
- * Only the stable, statutory rules are modelled here:
- * - the nationwide holidays observed in every autonomous community every year;
- * - Holy Thursday, a substitutable national holiday that every community except
- *   Cataluña and the Comunitat Valenciana keeps every year;
- * - the regional days that each community has by statute (its "Día de la
- *   Comunidad" and other traditional days listed as "Fiesta de Comunidad
- *   Autónoma" in the BOE calendars of 2024, 2025 and 2026).
- *
- * Holidays substituted or moved by the yearly regional decrees (e.g. a holiday
- * falling on a Sunday being observed on the following Monday, or a community
- * picking March 19 / July 25 for a given year) cannot be modelled and are not
- * included: check the BOE calendar of the year for those.
+ * The regional calendars change every year by decree, so `getRegionalHolidays` uses:
+ * - the official BOE calendars for the years listed in es-calendars.js;
+ * - for all the other years, the stable rules defined in this file: the days that each
+ *   community has observed in all the published calendars (unless on a Sunday).
  */
 
 /**
@@ -56,6 +50,12 @@ export const isBalearicIslandsDay = defineHoliday(
   "Día de les Illes Balears",
   isFixedDate(3, 1)
 );
+
+/**
+ * Checks if the date is Saint Joseph's Day (March 19). National substitutable holiday,
+ * observed every year only in the Región de Murcia and the Comunitat Valenciana.
+ */
+export const isSaintJosephsDay = defineHoliday("San José", isFixedDate(3, 19));
 
 /**
  * Checks if the date is Holy Thursday (Thursday before Easter Sunday). National
@@ -157,8 +157,8 @@ export const isMurciaDay = defineHoliday(
 export const isLaRiojaDay = defineHoliday("Día de La Rioja", isFixedDate(6, 9));
 
 /**
- * Checks if the date is Saint John's Day (June 24, Cataluña and Comunitat
- * Valenciana only)
+ * Checks if the date is Saint John's Day (June 24). Observed every year only
+ * in Cataluña; some other communities add it in some years.
  */
 export const isSaintJohnsDay = defineHoliday("San Juan", isFixedDate(6, 24));
 
@@ -194,11 +194,6 @@ export const isAssumptionDay = defineHoliday(
   "Asunción de la Virgen",
   isFixedDate(8, 15)
 );
-
-/**
- * Checks if the date is Ceuta Day (September 2, Ceuta only)
- */
-export const isCeutaDay = defineHoliday("Día de Ceuta", isFixedDate(9, 2));
 
 /**
  * Checks if the date is Asturias Day (September 8, Asturias only)
@@ -293,8 +288,8 @@ export const isStStephensDay = defineHoliday(
  * Holy Thursday (`isHolyThursday`) is a national holiday that communities may
  * substitute; it is observed everywhere except in Cataluña and the Comunitat
  * Valenciana, so it is part of the regional sets instead (see
- * `getRegionalHolidays`). When a national holiday falls on a Sunday the regional
- * decrees usually move it to the following Monday: this is not modelled.
+ * `getRegionalHolidays`). When a national holiday falls on a Sunday many communities
+ * move it to the following Monday: this too is only in the regional sets.
  *
  * @returns {HolidayMatcher[]}
  */
@@ -312,60 +307,86 @@ export const getHolidays = () => [
 ];
 
 /**
+ * Builds the matchers of a region: the nationwide holidays plus one matcher per regional
+ * holiday name, which follows the BOE calendar in the years for which it is available
+ * and the given stable rules in all the others.
+ *
+ * @param {string} region - ISO 3166-2 code without the "ES-" prefix
+ * @param {NamedHolidayMatcher[]} rules - Stable regional holidays
+ * @returns {HolidayMatcher[]}
+ */
+const getRegion = (region, rules) => {
+  /** @type {Map<string, NamedHolidayMatcher | undefined>} */
+  const names = new Map(rules.map((rule) => [rule.holidayName ?? "", rule]));
+  /** @type {Set<string>} */
+  const published = new Set();
+
+  for (const [year, entries] of Object.entries(REGIONAL_CALENDARS)) {
+    for (const [name, month, day, regions] of entries) {
+      if (!regions.split(" ").includes(region)) continue;
+      if (!names.has(name)) names.set(name, undefined);
+      published.add(`${name}|${year}-${month}-${day}`);
+    }
+  }
+
+  return [
+    ...getHolidays(),
+    ...[...names].map(([name, rule]) =>
+      defineHoliday(name, (date) =>
+        date.year in REGIONAL_CALENDARS
+          ? published.has(`${name}|${date.year}-${date.month}-${date.day}`)
+          : rule !== undefined && rule(date)
+      )
+    ),
+  ];
+};
+
+/**
  * Returns the public holiday matchers of each autonomous community and autonomous
  * city (nationwide + regional ones), keyed by ISO 3166-2 code without the "ES-"
  * prefix.
  *
- * Only the stable rules are modelled: Holy Thursday where it is observed every
- * year, and the statutory regional days. The actual calendar of each community is
- * fixed every year by decree and published in the BOE, and may differ from this
- * list: a regional day falling on a weekend is often replaced or moved to a
- * Monday, and communities fill their quota with additional days (March 19,
- * Easter Monday, July 25, December 26, ...) that change from year to year. Ceuta
- * and Melilla also observe Islamic holidays (Eid al-Fitr, Eid al-Adha) whose dates
- * follow the lunar calendar and are not modelled.
+ * For the years in es-calendars.js the sets match the official BOE calendars, including
+ * the holidays moved from a Sunday, the days chosen by a community for that year and the
+ * Islamic holidays of Ceuta and Melilla. For the other years only the stable rules apply:
+ * expect differences of a few days from the calendar that will be published.
+ *
+ * Never modelled: the municipal holidays, the island holidays of Canarias and the
+ * replacement of a holiday with June 17 in Arán (Cataluña).
  *
  * @returns {Record<string, HolidayMatcher[]>}
  */
 export const getRegionalHolidays = () => ({
-  AN: [...getHolidays(), isHolyThursday, isAndalusiaDay],
-  AR: [...getHolidays(), isHolyThursday, isAragonDay],
-  AS: [...getHolidays(), isHolyThursday, isAsturiasDay],
-  CB: [
-    ...getHolidays(),
+  AN: getRegion("AN", [isHolyThursday, isAndalusiaDay]),
+  AR: getRegion("AR", [isHolyThursday, isAragonDay]),
+  AS: getRegion("AS", [isHolyThursday, isAsturiasDay]),
+  CB: getRegion("CB", [
     isHolyThursday,
     isCantabriaInstitutionsDay,
     isBienAparecida,
-  ],
-  CE: [...getHolidays(), isHolyThursday, isOurLadyOfAfrica, isCeutaDay],
-  CL: [...getHolidays(), isHolyThursday, isCastileAndLeonDay],
-  CM: [
-    ...getHolidays(),
-    isHolyThursday,
-    isCastillaLaManchaDay,
-    isCorpusChristi,
-  ],
-  CN: [...getHolidays(), isHolyThursday, isCanaryIslandsDay],
-  CT: [
-    ...getHolidays(),
+  ]),
+  CE: getRegion("CE", [isHolyThursday, isOurLadyOfAfrica]),
+  CL: getRegion("CL", [isHolyThursday, isCastileAndLeonDay]),
+  CM: getRegion("CM", [isHolyThursday, isCastillaLaManchaDay, isCorpusChristi]),
+  CN: getRegion("CN", [isHolyThursday, isCanaryIslandsDay]),
+  CT: getRegion("CT", [
     isEasterMonday,
     isSaintJohnsDay,
     isCataloniaDay,
     isStStephensDay,
-  ],
-  EX: [...getHolidays(), isHolyThursday, isExtremaduraDay],
-  GA: [...getHolidays(), isHolyThursday, isGalicianLiteratureDay, isGaliciaDay],
-  IB: [...getHolidays(), isHolyThursday, isBalearicIslandsDay],
-  MC: [...getHolidays(), isHolyThursday, isMurciaDay],
-  MD: [...getHolidays(), isHolyThursday, isMadridDay],
-  ML: [...getHolidays(), isHolyThursday],
-  NC: [...getHolidays(), isHolyThursday, isEasterMonday],
-  PV: [...getHolidays(), isHolyThursday, isEasterMonday],
-  RI: [...getHolidays(), isHolyThursday, isEasterMonday, isLaRiojaDay],
-  VC: [
-    ...getHolidays(),
+  ]),
+  EX: getRegion("EX", [isHolyThursday, isExtremaduraDay]),
+  GA: getRegion("GA", [isHolyThursday, isGalicianLiteratureDay, isGaliciaDay]),
+  IB: getRegion("IB", [isHolyThursday, isBalearicIslandsDay]),
+  MC: getRegion("MC", [isSaintJosephsDay, isHolyThursday, isMurciaDay]),
+  MD: getRegion("MD", [isHolyThursday, isMadridDay]),
+  ML: getRegion("ML", [isHolyThursday]),
+  NC: getRegion("NC", [isHolyThursday, isEasterMonday]),
+  PV: getRegion("PV", [isHolyThursday, isEasterMonday]),
+  RI: getRegion("RI", [isHolyThursday, isEasterMonday, isLaRiojaDay]),
+  VC: getRegion("VC", [
+    isSaintJosephsDay,
     isEasterMonday,
-    isSaintJohnsDay,
     isValencianCommunityDay,
-  ],
+  ]),
 });
