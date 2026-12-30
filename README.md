@@ -67,7 +67,7 @@ The **locale** defines which days are considered part of the **weekend**, and wi
 Creates a new Business Calendar instance with the given options:
 
 - `options` (optional):
-  - `holidayMatchers` (function[]): An array of functions `(date: DateTime) => boolean` to mark holidays. See the [Holiday Matchers](#holiday-matchers) section for predefined holiday matchers.
+  - `holidayMatchers` (function[]): An array of functions `(date: DateTime) => boolean` to mark holidays. See the [Holiday Matchers](#holiday-matchers) section for predefined holiday matchers. If present, it must be an array: anything else, such as the `undefined` of a region that does not exist, throws an error when a date is created.
   - `weekendDays` (number[]): ISO weekday numbers (1=Monday ... 7=Sunday). By default, weekend days are inferred from the current locale (either the Luxon global default locale or the locale set on the DateTime you pass in). Use this option **only** to override the weekend days derived from the locale. If not specified, the locale's weekend days are used.
 
 Returns: a `BusinessDateTime` factory function, a Business Calendar.

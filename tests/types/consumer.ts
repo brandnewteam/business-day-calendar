@@ -20,5 +20,11 @@ createBusinessCalendar({
   ),
 });
 
+createBusinessCalendar({ holidayMatchers: holidays.DE.regions.BY });
+createBusinessCalendar({ holidayMatchers: holidays.PT.regions["30"] });
+
+// @ts-expect-error The code of Bavaria is "BY"
+createBusinessCalendar({ holidayMatchers: holidays.DE.regions.BAY });
+
 // @ts-expect-error The matchers must be in arrays
 combineHolidays(...holidays.IT.all);

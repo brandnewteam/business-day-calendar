@@ -210,7 +210,7 @@ export const getOfficialHolidays = () => [
  * Whit Monday is a working day, while Good Friday and Labour Day are holidays. The rules
  * are those currently in force; earlier versions of the law are not modelled, nor are the
  * different dates that an island council may set for its own days (art. 23(3)).
- * @returns {Record<string, HolidayMatcher[]>}
+ * @returns {Record<"BQ1" | "BQ2" | "BQ3", HolidayMatcher[]>}
  */
 export const getRegionalHolidays = () => {
   const common = [

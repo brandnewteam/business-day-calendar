@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { DateTime } from "luxon";
-import { createBusinessCalendar, BusinessDateTime } from "../src/index.js";
+import {
+  createBusinessCalendar,
+  BusinessDateTime,
+  holidays,
+} from "../src/index.js";
 import util from "node:util";
 
 /**
@@ -81,6 +85,20 @@ describe("BusinessDateTime", () => {
 
       expect(monday.isHoliday()).toBe(true);
       expect(monday.isBusinessDay()).toBe(false);
+    });
+
+    it("should reject holiday matchers that are not an array", () => {
+      // The code of Bavaria is "BY"
+      expect(
+        createBusinessCalendar({ holidayMatchers: holidays.DE.regions.BAY })
+      ).toThrow("Invalid holidayMatchers option");
+
+      expect(createBusinessCalendar({ holidayMatchers: null })).toThrow(
+        "Invalid holidayMatchers option"
+      );
+
+      expect(createBusinessCalendar({ holidayMatchers: [] })).not.toThrow();
+      expect(createBusinessCalendar({})).not.toThrow();
     });
 
     it("should respect the locale business days", () => {

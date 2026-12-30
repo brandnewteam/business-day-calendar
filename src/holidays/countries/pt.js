@@ -172,7 +172,7 @@ export const getHolidays = () => [
  * regional ones), keyed by ISO 3166-2 code without the "PT-" prefix:
  * "20" (Região Autónoma dos Açores) and "30" (Região Autónoma da Madeira).
  * Mainland districts have no regional holidays.
- * @returns {Record<string, HolidayMatcher[]>}
+ * @returns {Record<"20" | "30", HolidayMatcher[]>}
  */
 export const getRegionalHolidays = () => ({
   20: [...getHolidays(), isWhitMonday],

@@ -74,6 +74,10 @@ export class BusinessDateTime {
 
     const opts = options || {};
 
+    // A missing group (e.g. a region that does not exist) must not result in a calendar without holidays
+    if ("holidayMatchers" in opts && !Array.isArray(opts.holidayMatchers)) {
+      throw new Error("Invalid holidayMatchers option: it must be an array");
+    }
     this._bcHolidayMatchers = opts.holidayMatchers || [];
 
     // This option is generally passed by the createBusinessCalendar function, not when recreating the object
