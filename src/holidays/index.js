@@ -43,7 +43,11 @@ import { getHolidays as getLT } from "./countries/lt.js";
 import { getHolidays as getLU } from "./countries/lu.js";
 import { getHolidays as getLV } from "./countries/lv.js";
 import { getHolidays as getMT } from "./countries/mt.js";
-import { getHolidays as getNL } from "./countries/nl.js";
+import {
+  getHolidays as getNL,
+  getOfficialHolidays as getNLOfficial,
+  getRegionalHolidays as getNLRegions,
+} from "./countries/nl.js";
 import { getHolidays as getPL } from "./countries/pl.js";
 import { getHolidays as getRO } from "./countries/ro.js";
 import { getHolidays as getSE } from "./countries/se.js";
@@ -120,7 +124,10 @@ export function combineHolidays(...matcherSets) {
  *
  * - `all`: the statutory nationwide public holidays of the country
  * - `regions`: for countries with regional public holidays, the holidays of each
- *   region (nationwide + regional ones) keyed by ISO 3166-2 code without the country prefix
+ *   region (nationwide + regional ones) keyed by ISO 3166-2 code without the country prefix.
+ *   `NL.regions` are the Caribbean Netherlands, which have their own complete list
+ * - `NL.official`: `NL.all` plus Goede Vrijdag and Bevrijdingsdag, official holidays that
+ *   are days off only where the employer or the collective agreement grants them
  * - `US.federal`: US federal holidays only; `US.all` adds common non-federal ones
  * - `GR.statutory`: the nine holidays mandatory for the whole Greek workforce; `GR.all`
  *   adds the customary Clean Monday, Good Friday and Whit Monday
@@ -189,6 +196,8 @@ export const holidays = {
   },
   NL: {
     all: getNL(),
+    official: getNLOfficial(),
+    regions: getNLRegions(),
   },
   PL: {
     all: getPL(),

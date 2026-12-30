@@ -1,4 +1,9 @@
-import { defineHoliday, isFixedDate, isEasterOffset } from "../utils.js";
+import {
+  defineHoliday,
+  isFixedDate,
+  isEasterOffset,
+  isNthWeekdayOfMonth,
+} from "../utils.js";
 
 /** @typedef {import("luxon").DateTime} DateTime */
 
@@ -17,7 +22,8 @@ export const isNewYearsDay = defineHoliday("Nieuwjaarsdag", isFixedDate(1, 1));
 /**
  * Checks if the date is Good Friday (Friday before Easter Sunday).
  * Listed by the government as an official holiday, but it is a day off only for the
- * public sector, banks and some collective agreements, so it is NOT part of `getHolidays`.
+ * public sector, banks and some collective agreements, so it is part of `getOfficialHolidays`
+ * but NOT of `getHolidays`. It is a statutory holiday in the Caribbean Netherlands.
  */
 export const isGoodFriday = defineHoliday("Goede Vrijdag", isEasterOffset(-2));
 
@@ -60,7 +66,8 @@ export const isQueensDay = defineHoliday("Koninginnedag", (date) => {
 /**
  * Checks if the date is Liberation Day (May 5).
  * Official national holiday, but NOT a statutory day off: most collective agreements grant
- * it only every five years (lustrum years, e.g. 2025, 2030), so it is NOT part of `getHolidays`.
+ * it only every five years (lustrum years, e.g. 2025, 2030), so it is part of
+ * `getOfficialHolidays` but NOT of `getHolidays`.
  */
 export const isLiberationDay = defineHoliday(
   "Bevrijdingsdag",
@@ -108,9 +115,64 @@ export const isStStephensDay = defineHoliday(
 );
 
 /**
+ * Checks if the date is Rincon Day (April 30, Bonaire only)
+ */
+export const isRinconDay = defineHoliday("Dia di Rincon", isFixedDate(4, 30));
+
+/**
+ * Checks if the date is Labour Day in the Caribbean Netherlands: May 1, or the following
+ * Monday when May 1 is a Sunday (art. 23(2) Arbeidswet 2000 BES)
+ */
+export const isLabourDay = defineHoliday(
+  "Dag van de Arbeid",
+  (date) =>
+    date.month === 5 &&
+    ((date.day === 1 && date.weekday !== 7) ||
+      (date.day === 2 && date.weekday === 1))
+);
+
+/**
+ * Checks if the date is Emancipation Day (July 1, Sint Eustatius only)
+ */
+export const isEmancipationDay = defineHoliday(
+  "Emancipatiedag",
+  isFixedDate(7, 1)
+);
+
+/**
+ * Checks if the date is Carnival Monday (Saba only), the day after the carnival parade.
+ * The date of the parade is set every year, so only the officially published dates are
+ * known: August 3, 2026 and August 2, 2027. Other years are not modelled.
+ */
+export const isSabaCarnivalMonday = defineHoliday(
+  "Carnavalsmaandag",
+  (date) =>
+    date.month === 8 &&
+    ((date.year === 2026 && date.day === 3) ||
+      (date.year === 2027 && date.day === 2))
+);
+
+/**
+ * Checks if the date is Bonaire Day (September 6, Bonaire only)
+ */
+export const isBonaireDay = defineHoliday("Dia di Boneiru", isFixedDate(9, 6));
+
+/**
+ * Checks if the date is Statia Day (November 16, Sint Eustatius only)
+ */
+export const isStatiaDay = defineHoliday("Statia Day", isFixedDate(11, 16));
+
+/**
+ * Checks if the date is Saba Day (first Friday of December, Saba only)
+ */
+export const isSabaDay = defineHoliday(
+  "Saba Day",
+  isNthWeekdayOfMonth(12, 5, 1)
+);
+
+/**
  * Returns the Dutch public holiday matchers that are generally non-working days.
- * `isGoodFriday` and `isLiberationDay` are exported but excluded (see their JSDoc);
- * combine them yourself if your collective agreement grants them.
+ * Goede Vrijdag and Bevrijdingsdag are not included: see `getOfficialHolidays`.
  * @returns {HolidayMatcher[]}
  */
 export const getHolidays = () => [
@@ -125,3 +187,47 @@ export const getHolidays = () => [
   isChristmasDay,
   isStStephensDay,
 ];
+
+/**
+ * Returns the matchers of all the official holidays listed by the Dutch government: the
+ * generally non-working days of `getHolidays` plus Goede Vrijdag and Bevrijdingsdag, which
+ * are days off only where the employer or the collective agreement grants them.
+ * @returns {HolidayMatcher[]}
+ */
+export const getOfficialHolidays = () => [
+  ...getHolidays(),
+  isGoodFriday,
+  isLiberationDay,
+];
+
+/**
+ * Returns the public holiday matchers of the Caribbean Netherlands, keyed by ISO 3166-2
+ * code without the "NL-" prefix: "BQ1" (Bonaire), "BQ2" (Saba), "BQ3" (Sint Eustatius).
+ * The provinces of the European Netherlands have no holidays of their own.
+ *
+ * The islands have their own statutory list (art. 23 Arbeidswet 2000 BES), so unlike the
+ * regions of other countries these sets do NOT contain every holiday of `getHolidays`:
+ * Whit Monday is a working day, while Good Friday and Labour Day are holidays. The rules
+ * are those currently in force; earlier versions of the law are not modelled, nor are the
+ * different dates that an island council may set for its own days (art. 23(3)).
+ * @returns {Record<string, HolidayMatcher[]>}
+ */
+export const getRegionalHolidays = () => {
+  const common = [
+    isNewYearsDay,
+    isGoodFriday,
+    isEasterSunday,
+    isEasterMonday,
+    isKingsDay,
+    isLabourDay,
+    isAscensionDay,
+    isWhitSunday,
+    isChristmasDay,
+    isStStephensDay,
+  ];
+  return {
+    BQ1: [...common, isRinconDay, isBonaireDay],
+    BQ2: [...common, isSabaCarnivalMonday, isSabaDay],
+    BQ3: [...common, isEmancipationDay, isStatiaDay],
+  };
+};
