@@ -60,6 +60,8 @@ Pre-defined groups of holidays, keyed by ISO 3166-1 alpha-2 code (see the table 
 - `holidays.NL.official`: `holidays.NL.all` plus Goede Vrijdag and Bevrijdingsdag, days off only where the employer or the collective agreement grants them. `holidays.NL.regions` do not contain every holiday of `all`: the Caribbean Netherlands have their own statutory list
 - `holidays.GR.statutory`: the nine holidays mandatory for the whole Greek workforce; `holidays.GR.all` adds the customary ones
 
+Each country can also be imported on its own from `business-day-calendar/holidays/<country>` (e.g. `business-day-calendar/holidays/it`), to keep the other ones out of a client-side bundle. A new file in `countries/` is built and exported automatically; data that is not meant to be imported, like `es-calendars.js`, must be excluded in the `exports` of `package.json`.
+
 ### Yearly Updates
 
 The regional holidays of Spain change every year. The official calendar of the following year is published in the BOE every October and must be added to `countries/es-calendars.js`. The date of the Saba Carnival Monday (`isSabaCarnivalMonday` in `countries/nl.js`) is also set year by year.
